@@ -13,7 +13,21 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   workers: isCI ? 2 : undefined,
   timeout: 30_000,
-  expect: { timeout: 5_000 },
+  expect: {
+    timeout: 5_000,
+    toHaveScreenshot: {
+      // Absorbs anti-aliasing noise; a real layout change moves far more than 1% of the pixels.
+      maxDiffPixelRatio: 0.01,
+      animations: 'disabled',
+      caret: 'hide',
+    },
+  },
+  // One folder per spec, platform in the file name: Linux baselines (from CI) are committed,
+  // local macOS/Windows ones are git-ignored.
+  snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}-{platform}{ext}',
+  // A screenshot with no baseline yet is saved instead of failing. CI flags new baselines and uploads them
+  // as an artifact to review and commit; an existing baseline is always compared.
+  updateSnapshots: 'missing',
   reporter: isCI
     ? [['github'], ['html', { open: 'never' }], ['list']]
     : [['html', { open: 'never' }], ['list']],
@@ -57,6 +71,13 @@ export default defineConfig({
           },
         ]
       : []),
+    {
+      // Visual regression: Chromium only, fixed viewport so baselines are comparable run to run.
+      name: 'visual',
+      testDir: './tests/visual',
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, storageState: STORAGE_STATE },
+    },
     {
       // API tests need no browser: they run on Playwright's request context only.
       name: 'api',

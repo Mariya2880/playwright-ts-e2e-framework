@@ -22,6 +22,7 @@ Effort follows business risk: where a defect would cost money or trust, coverage
 | Cart state | Lost items, wrong badge count | Medium | Add/remove, reload persistence, cross-page consistency |
 | Catalogue and sorting | Poor UX, mis-sold items | Medium | All 4 sort orders, list vs details consistency |
 | Accessibility | Excluded users, legal exposure | Medium | WCAG 2.1 AA scan of key pages (report mode) |
+| Visual layout | Broken or misaligned UI that functional checks miss | Medium | Screenshot comparison of key pages and components against reviewed baselines |
 
 ## 3. Test levels: what is tested where
 
@@ -30,6 +31,7 @@ The rule is **test at the lowest level that can catch the bug**.
 - **API tests** (`tests/api`): business rules, authorisation and response contracts. Fast, stable, no browser.
 - **UI tests** (`tests/ui`): behaviour only a user can see: navigation, validation messages, state across pages.
 - **One end-to-end journey**: login → sort → cart → checkout → confirmation, as the critical-path smoke test.
+- **Visual tests** (`tests/visual`): layout and styling that functional assertions can't see. Kept few and component-level where possible, because screenshots are the most expensive tests to maintain.
 - **Known-defect tests**: correct behaviour described and marked `test.fail()`, linked to GitHub issues.
 
 ## 4. Test design techniques
@@ -50,12 +52,12 @@ The rule is **test at the lowest level that can catch the bug**.
 
 | Trigger | What runs | Browsers |
 | --- | --- | --- |
-| Pull request / push to `main` | Lint, typecheck, all UI and API tests | Chromium |
+| Pull request / push to `main` | Lint, typecheck, all UI, visual and API tests | Chromium |
 | Nightly (03:00 UTC) and manual | Full UI regression | Firefox, WebKit |
 
 - `forbidOnly` and 2 retries in CI, 0 retries locally.
 - Traces on first retry, screenshots and video on failure, HTML report as an artifact.
-- Tags: `@smoke`, `@regression`, `@e2e`, `@security`, `@a11y`, `@known-bug`, `@contract`. Run a tier with `npx playwright test --grep @smoke`.
+- Tags: `@smoke`, `@regression`, `@e2e`, `@security`, `@a11y`, `@known-bug`, `@contract`, `@visual`. Run a tier with `npx playwright test --grep @smoke`.
 
 ## 7. Flakiness policy
 

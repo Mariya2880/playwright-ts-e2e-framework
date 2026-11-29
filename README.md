@@ -8,7 +8,7 @@ UI and API test automation framework built with **Playwright** and **TypeScript*
 
 | System under test | Covered |
 | --- | --- |
-| [Sauce Demo](https://www.saucedemo.com) (web UI) | Login, products and sorting, product details, cart, 3-step checkout, full purchase journey, accessibility |
+| [Sauce Demo](https://www.saucedemo.com) (web UI) | Login, products and sorting, product details, cart, 3-step checkout, full purchase journey, accessibility, visual regression |
 | [Restful-Booker](https://restful-booker.herokuapp.com) (REST API) | Auth, booking CRUD lifecycle, filtering, 404s, authorisation enforcement, response contracts |
 
 📄 **[Test strategy](docs/TEST-STRATEGY.md)**: scope, risk-based priorities, test levels, data and CI tiers.
@@ -21,6 +21,7 @@ UI and API test automation framework built with **Playwright** and **TypeScript*
 - **API contract checks.** Every response is validated against a strict `zod` schema with a custom `toMatchSchema` matcher, so a missing, renamed, extra or wrongly typed field fails with the exact path. The client's TypeScript types are derived from the same schemas.
 - **Security checks on the API.** Write calls with no, empty or forged tokens must return 403, and the test re-reads the data to prove nothing changed.
 - **Accessibility.** axe-core scans key pages against WCAG 2.1 AA.
+- **Visual regression.** Screenshot comparison of key pages and components against Linux baselines generated in CI. A `visual_user` test proves the check catches real layout defects.
 - **Known bugs documented in code.** Defects are captured as `test.fail()` tests linked to GitHub issues.
 - **Tiered CI.** Chromium UI and API tests on every PR; Firefox and WebKit regression nightly.
 - **Flake prevention.** ESLint blocks hard waits, `test.only` and `force: true`; traces are captured on retry.
@@ -63,6 +64,7 @@ flowchart LR
 ├── tests/
 │   ├── auth.setup.ts          # Logs in once, saves session
 │   ├── api/                   # API tests (no browser)
+│   ├── visual/                # Screenshot comparison + baselines
 │   └── ui/                    # Browser tests
 └── utils/                     # Faker builders, test users, helpers
 ```
@@ -76,6 +78,7 @@ npm test                                   # UI (Chromium) + API
 npx playwright test --grep @smoke          # critical path only
 npx playwright test --project=api          # API only
 npx playwright test --grep @contract       # contract-check self-tests (offline)
+npm run test:visual                        # visual regression only
 CROSS_BROWSER=1 npx playwright test        # + Firefox and WebKit
 npm run report                             # open the HTML report
 ```
@@ -89,13 +92,21 @@ npm run report                             # open the HTML report
 | Locators: role → placeholder → `data-test` | Resilient to styling changes, mirrors how users find elements |
 | Separate `api` project | API tests skip browser start-up and run in parallel with UI tests |
 | Self-cleaning API fixture | Each test owns its data on a shared public API |
+| Visual baselines from CI, per platform | Fonts render differently on macOS and Linux; comparing against CI-made Linux baselines avoids false failures, and local baselines are git-ignored |
+| Component screenshots where possible | A product card or form fails only when *it* changes, not when something elsewhere on the page does |
 | Strict response schemas | Catches contract drift that `toMatchObject` lets through (extra fields, numbers as strings); types come from the schemas, so they can't drift either |
 | Wait for page-specific elements | Sauce Demo is a SPA where the URL changes before the DOM |
+
+## Visual regression workflow
+
+1. A new `toHaveScreenshot()` has no baseline yet, so it is **saved, not compared** (`updateSnapshots: 'missing'`).
+2. CI marks the run with a *New visual baselines* warning and uploads them as the `visual-baselines` artifact.
+3. Review the images, then commit them to `tests/visual/__screenshots__/`. From then on, every run compares against them; a difference over 1% of pixels fails the test, and the HTML report shows expected, actual and a diff.
+4. For an **intended** UI change, delete the affected baseline and push: CI generates the new one for review.
 
 ## What I'd add next
 
 - Enforce accessibility: fail on any violation not in a reviewed known-issues list
-- Visual regression snapshots for key pages, with baselines generated in CI
 - Sharding across CI machines with merged reports as the suite grows
 - Publishing the HTML report to GitHub Pages
 

@@ -4,6 +4,10 @@ test-results/
 blob-report/
 playwright/.cache/
 
+# Visual baselines are generated on Linux in CI; local platform baselines stay local
+tests/visual/__screenshots__/**/*-darwin.png
+tests/visual/__screenshots__/**/*-win32.png
+
 # Saved login sessions: never commit auth state
 .auth/
 
