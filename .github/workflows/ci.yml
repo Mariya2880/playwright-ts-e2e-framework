@@ -54,8 +54,29 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
 
-      # Chromium UI + API on every PR and push: fast feedback (~1 min).
+      # Chromium UI, visual and API tests on every PR and push: fast feedback.
       - run: npm test
+
+      # A screenshot without a committed baseline is saved instead of compared (updateSnapshots: 'missing').
+      # Make that visible: annotate the run and upload the new Linux baselines to review and commit.
+      - name: Detect new visual baselines
+        id: baselines
+        if: ${{ !cancelled() }}
+        run: |
+          new=$(git ls-files --others --exclude-standard -- tests/visual/__screenshots__)
+          if [ -n "$new" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=New visual baselines::$(echo "$new" | wc -l) screenshot(s) had no baseline and were not compared. Review the 'visual-baselines' artifact and commit it to tests/visual/__screenshots__/."
+            echo "$new"
+          fi
+
+      - name: Upload new visual baselines
+        if: ${{ !cancelled() && steps.baselines.outputs.found == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baselines
+          path: tests/visual/__screenshots__/
+          retention-days: 14
 
       - name: Upload HTML report
         if: ${{ !cancelled() }}
