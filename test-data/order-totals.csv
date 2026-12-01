@@ -1,0 +1,11 @@
+# Expected checkout totals per product combination.
+# Values are worked out independently of the app: item_total = sum of list prices,
+# tax = 8% of item_total rounded to cents (half up), total = item_total + tax.
+# items: product names separated by ";"
+scenario,items,item_total,tax,total
+cheapest single item,Sauce Labs Onesie,7.99,0.64,8.63
+most expensive single item,Sauce Labs Fleece Jacket,49.99,4.00,53.99
+tax rounds up from .1984,Sauce Labs Backpack;Sauce Labs Bike Light,39.98,3.20,43.18
+two different items at the same price,Sauce Labs Bolt T-Shirt;Test.allTheThings() T-Shirt (Red),31.98,2.56,34.54
+three items,Sauce Labs Backpack;Sauce Labs Bike Light;Sauce Labs Onesie,47.97,3.84,51.81
+whole catalogue,Sauce Labs Backpack;Sauce Labs Bike Light;Sauce Labs Bolt T-Shirt;Sauce Labs Fleece Jacket;Sauce Labs Onesie;Test.allTheThings() T-Shirt (Red),129.94,10.40,140.34

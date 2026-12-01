@@ -79,6 +79,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, storageState: STORAGE_STATE },
     },
     {
+      // Offline unit tests for test utilities and data files: no browser, no network.
+      name: 'unit',
+      testDir: './tests/unit',
+    },
+    {
       // API tests need no browser: they run on Playwright's request context only.
       name: 'api',
       testDir: './tests/api',
