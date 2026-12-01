@@ -1,0 +1,11 @@
+# Customer information step: input combinations and the expected result.
+# expected: "overview" (accepted, moves to step two) or the exact error message shown.
+scenario,firstName,lastName,postalCode,expected
+all fields empty,,,,First Name is required
+first name missing,,Müller,10115,First Name is required
+last name missing,Anna,,10115,Last Name is required
+postal code missing,Anna,Müller,,Postal Code is required
+only postal code given,,,10115,First Name is required
+German umlauts and ß,Jürgen,Weiß-Öztürk,10115,overview
+UK postcode with a space,Amelia,O'Brien,SW1A 1AA,overview
+"name with a comma, quoted","José María","Núñez, García",28013,overview

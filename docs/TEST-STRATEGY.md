@@ -28,6 +28,7 @@ Effort follows business risk: where a defect would cost money or trust, coverage
 
 The rule is **test at the lowest level that can catch the bug**.
 
+- **Unit tests** (`tests/unit`): the test framework's own helpers and data files (CSV loader, schemas). Milliseconds, no browser, no network.
 - **API tests** (`tests/api`): business rules, authorisation and response contracts. Fast, stable, no browser.
 - **UI tests** (`tests/ui`): behaviour only a user can see: navigation, validation messages, state across pages.
 - **One end-to-end journey**: login → sort → cart → checkout → confirmation, as the critical-path smoke test.
@@ -36,15 +37,17 @@ The rule is **test at the lowest level that can catch the bug**.
 
 ## 4. Test design techniques
 
-- **Equivalence partitioning:** one test per class of invalid login and checkout input, driven from a data table.
+- **Equivalence partitioning:** one test per class of invalid login and checkout input, driven from a data table (checkout inputs from `test-data/checkout-customer.csv`, including umlauts and international postcodes).
+- **Boundary values and rounding:** `test-data/order-totals.csv` covers the cheapest and most expensive item, tax amounts that round up, equal prices and the whole catalogue, with expected amounts calculated by hand.
 - **State transitions:** logged out → logged in → logged out; booking created → updated → patched → deleted → 404.
-- **Oracle independence:** expected sort orders and price totals are *calculated* from page data, never copied from the app.
+- **Oracle independence:** expected sort orders and the end-to-end total are *calculated* from page data; the data-driven totals use fixed values worked out outside the app, so a wrong list price is caught too. Nothing is copied from the app.
 - **Negative and security testing:** every write endpoint is checked with no, empty and forged credentials.
 - **Contract testing:** responses must match a strict schema (no missing, extra or retyped fields). The schema checks are themselves tested against deliberately broken payloads, so a too-loose schema can't pass silently.
 
 ## 5. Test data
 
 - Generated per run with `@faker-js/faker`, so there are no shared, stale fixtures.
+- Scenario data that people should be able to read and extend (price combinations, form inputs) lives in CSV files under `test-data/`. Every row is validated against a schema when it loads, and the data files have their own offline tests (`tests/unit`).
 - API tests create their own booking through a fixture and delete it afterwards. No test depends on another.
 - Demo credentials are public and overridable via `.env` (see `.env.example`).
 
@@ -52,12 +55,12 @@ The rule is **test at the lowest level that can catch the bug**.
 
 | Trigger | What runs | Browsers |
 | --- | --- | --- |
-| Pull request / push to `main` | Lint, typecheck, all UI, visual and API tests | Chromium |
+| Pull request / push to `main` | Lint, typecheck, unit, UI, visual and API tests | Chromium |
 | Nightly (03:00 UTC) and manual | Full UI regression | Firefox, WebKit |
 
 - `forbidOnly` and 2 retries in CI, 0 retries locally.
 - Traces on first retry, screenshots and video on failure, HTML report as an artifact.
-- Tags: `@smoke`, `@regression`, `@e2e`, `@security`, `@a11y`, `@known-bug`, `@contract`, `@visual`. Run a tier with `npx playwright test --grep @smoke`.
+- Tags: `@smoke`, `@regression`, `@e2e`, `@security`, `@a11y`, `@known-bug`, `@contract`, `@visual`, `@data-driven`, `@unit`. Run a tier with `npx playwright test --grep @smoke`.
 
 ## 7. Flakiness policy
 

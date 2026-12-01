@@ -1,6 +1,7 @@
 import { test, expect } from '../../fixtures/test';
 import { loginAs } from '../../utils/session';
 import { buildCustomer, roundToCents } from '../../utils/testData';
+import { checkoutCustomers } from '../../utils/dataSets';
 
 const BACKPACK = 'Sauce Labs Backpack';
 const BIKE_LIGHT = 'Sauce Labs Bike Light';
@@ -17,18 +18,25 @@ test.describe('Checkout', () => {
     await cartPage.checkoutButton.click();
   });
 
-  test.describe('customer information validation', { tag: '@regression' }, () => {
-    const cases = [
-      { field: 'first name', overrides: { firstName: '' }, message: 'First Name is required' },
-      { field: 'last name', overrides: { lastName: '' }, message: 'Last Name is required' },
-      { field: 'postal code', overrides: { postalCode: '' }, message: 'Postal Code is required' },
-    ];
+  // One test per row of test-data/checkout-customer.csv: missing fields, umlauts, international postcodes.
+  test.describe('customer information (data-driven)', { tag: ['@regression', '@data-driven'] }, () => {
+    const rows = checkoutCustomers();
+    const customer = (r: (typeof rows)[number]) => ({ firstName: r.firstName, lastName: r.lastName, postalCode: r.postalCode });
 
-    for (const c of cases) {
-      test(`blocks checkout when ${c.field} is missing`, async ({ checkoutInfoPage }) => {
-        await checkoutInfoPage.submit(buildCustomer(c.overrides));
+    for (const row of rows.filter((r) => r.expected.kind === 'overview')) {
+      test(`accepts: ${row.scenario} (checkout-customer.csv:${row.line})`, async ({ checkoutInfoPage, checkoutOverviewPage }) => {
+        await checkoutInfoPage.submit(customer(row));
+        await checkoutOverviewPage.expectLoaded();
+      });
+    }
 
-        await checkoutInfoPage.expectError(c.message);
+    for (const row of rows) {
+      if (row.expected.kind !== 'error') continue;
+      const { message } = row.expected;
+
+      test(`rejects: ${row.scenario} (checkout-customer.csv:${row.line})`, async ({ checkoutInfoPage }) => {
+        await checkoutInfoPage.submit(customer(row));
+        await checkoutInfoPage.expectError(message);
         await checkoutInfoPage.expectLoaded();
       });
     }

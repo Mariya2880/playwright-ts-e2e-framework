@@ -21,7 +21,8 @@ UI and API test automation framework built with **Playwright** and **TypeScript*
 - **API contract checks.** Every response is validated against a strict `zod` schema with a custom `toMatchSchema` matcher, so a missing, renamed, extra or wrongly typed field fails with the exact path. The client's TypeScript types are derived from the same schemas.
 - **Security checks on the API.** Write calls with no, empty or forged tokens must return 403, and the test re-reads the data to prove nothing changed.
 - **Accessibility.** axe-core scans key pages against WCAG 2.1 AA.
-- **Visual regression.** Screenshot comparison of key pages and components against Linux baselines generated in CI. A `visual_user` test proves the check catches real layout defects.
+- **Data-driven tests from CSV.** Checkout totals for product combinations and customer-form inputs live in `test-data/*.csv`; each row becomes its own test, named with its file and line. Rows are validated with `zod` when they load, so a typo in a data file fails clearly instead of as a confusing UI failure.
+- **Visual regression. Screenshot comparison of key pages and components against Linux baselines generated in CI. A `visual_user` test proves the check catches real layout defects.
 - **Known bugs documented in code.** Defects are captured as `test.fail()` tests linked to GitHub issues.
 - **Tiered CI.** Chromium UI and API tests on every PR; Firefox and WebKit regression nightly.
 - **Flake prevention.** ESLint blocks hard waits, `test.only` and `force: true`; traces are captured on retry.
@@ -61,12 +62,14 @@ flowchart LR
 ├── docs/TEST-STRATEGY.md
 ├── fixtures/                  # Page object + API fixtures
 ├── pages/                     # Page Object Model, one class per page
+├── test-data/                 # CSV data sets for data-driven tests
 ├── tests/
 │   ├── auth.setup.ts          # Logs in once, saves session
 │   ├── api/                   # API tests (no browser)
 │   ├── visual/                # Screenshot comparison + baselines
+│   ├── unit/                  # Offline tests for the CSV loader and data files
 │   └── ui/                    # Browser tests
-└── utils/                     # Faker builders, test users, helpers
+└── utils/                     # Faker builders, CSV loader, test users, helpers
 ```
 
 ## Running locally
@@ -79,6 +82,7 @@ npx playwright test --grep @smoke          # critical path only
 npx playwright test --project=api          # API only
 npx playwright test --grep @contract       # contract-check self-tests (offline)
 npm run test:visual                        # visual regression only
+npx playwright test --grep @data-driven    # CSV-driven tests only
 CROSS_BROWSER=1 npx playwright test        # + Firefox and WebKit
 npm run report                             # open the HTML report
 ```
@@ -94,6 +98,7 @@ npm run report                             # open the HTML report
 | Self-cleaning API fixture | Each test owns its data on a shared public API |
 | Visual baselines from CI, per platform | Fonts render differently on macOS and Linux; comparing against CI-made Linux baselines avoids false failures, and local baselines are git-ignored |
 | Component screenshots where possible | A product card or form fails only when *it* changes, not when something elsewhere on the page does |
+| Expected totals stored in CSV, worked out by hand | A test that recomputes the total from the page's own prices can't catch a wrong price; a fixed expected value can. Adding a scenario is one CSV line, and testers who don't write code can review or extend the data |
 | Strict response schemas | Catches contract drift that `toMatchObject` lets through (extra fields, numbers as strings); types come from the schemas, so they can't drift either |
 | Wait for page-specific elements | Sauce Demo is a SPA where the URL changes before the DOM |
 
