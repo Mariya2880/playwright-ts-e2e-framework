@@ -22,9 +22,9 @@ UI and API test automation framework built with **Playwright** and **TypeScript*
 - **Security checks on the API.** Write calls with no, empty or forged tokens must return 403, and the test re-reads the data to prove nothing changed.
 - **Accessibility.** axe-core scans key pages against WCAG 2.1 AA.
 - **Data-driven tests from CSV.** Checkout totals for product combinations and customer-form inputs live in `test-data/*.csv`; each row becomes its own test, named with its file and line. Rows are validated with `zod` when they load, so a typo in a data file fails clearly instead of as a confusing UI failure.
-- **Visual regression. Screenshot comparison of key pages and components against Linux baselines generated in CI. A `visual_user` test proves the check catches real layout defects.
+- **Visual regression.** Screenshot comparison of key pages and components against Linux baselines generated in CI. A `visual_user` test proves the check catches real layout defects.
 - **Known bugs documented in code.** Defects are captured as `test.fail()` tests linked to GitHub issues.
-- **Tiered CI.** Chromium UI and API tests on every PR; Firefox and WebKit regression nightly.
+- **Tiered, resilient CI.** Chromium UI and API tests on every PR; Firefox and WebKit regression nightly. Browsers are cached, and each download step has its own time limit with retries, so a stalled runner download fails fast and is reported as an infrastructure problem, not a test failure.
 - **Flake prevention.** ESLint blocks hard waits, `test.only` and `force: true`; traces are captured on retry.
 
 ## Architecture
@@ -93,6 +93,7 @@ npm run report                             # open the HTML report
 | --- | --- |
 | Retries 0 locally, 2 in CI | Flaky tests fail loudly during development |
 | `trace: on-first-retry` | Every CI failure comes with a Trace Viewer recording |
+| Step time limits and retries for browser downloads | One stalled download once used up the whole 30-minute nightly job. Now it fails within minutes, says it's a runner problem, and the browser cache means downloads are rare |
 | Locators: role → placeholder → `data-test` | Resilient to styling changes, mirrors how users find elements |
 | Separate `api` project | API tests skip browser start-up and run in parallel with UI tests |
 | Self-cleaning API fixture | Each test owns its data on a shared public API |

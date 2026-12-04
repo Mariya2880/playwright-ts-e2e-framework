@@ -59,6 +59,8 @@ The rule is **test at the lowest level that can catch the bug**.
 | Nightly (03:00 UTC) and manual | Full UI regression | Firefox, WebKit |
 
 - `forbidOnly` and 2 retries in CI, 0 retries locally.
+- Infrastructure is kept separate from test results: browser downloads are cached, retried up to 3 times with a per-attempt time limit, and fail with an explicit "runner or network problem" message. A red nightly run should mean a product or test problem, not a stalled download.
+- Node.js 22 (maintained LTS) in all CI jobs.
 - Traces on first retry, screenshots and video on failure, HTML report as an artifact.
 - Tags: `@smoke`, `@regression`, `@e2e`, `@security`, `@a11y`, `@known-bug`, `@contract`, `@visual`, `@data-driven`, `@unit`. Run a tier with `npx playwright test --grep @smoke`.
 
