@@ -1,15 +1,17 @@
 # Playwright + TypeScript E2E Framework
 
 [![CI](https://github.com/Mariya2880/playwright-ts-e2e-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/Mariya2880/playwright-ts-e2e-framework/actions/workflows/ci.yml)
+[![Performance](https://github.com/Mariya2880/playwright-ts-e2e-framework/actions/workflows/performance.yml/badge.svg)](https://github.com/Mariya2880/playwright-ts-e2e-framework/actions/workflows/performance.yml)
+![k6](https://img.shields.io/badge/k6-7D64FF?logo=k6&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 
-UI and API test automation framework built with **Playwright** and **TypeScript**, structured the way I'd set it up for a product team: page objects behind fixtures, tests at the right level, generated data, and a CI pipeline that gates every pull request.
+UI, API and performance test automation built with **Playwright**, **k6** and **TypeScript**, structured the way I'd set it up for a product team: page objects behind fixtures, tests at the right level, generated data, and a CI pipeline that gates every pull request.
 
 | System under test | Covered |
 | --- | --- |
 | [Sauce Demo](https://www.saucedemo.com) (web UI) | Login, products and sorting, product details, cart, 3-step checkout, full purchase journey, accessibility, visual regression |
-| [Restful-Booker](https://restful-booker.herokuapp.com) (REST API) | Auth, booking CRUD lifecycle, filtering, 404s, authorisation enforcement, response contracts |
+| [Restful-Booker](https://restful-booker.herokuapp.com) (REST API) | Auth, booking CRUD lifecycle, filtering, 404s, authorisation enforcement, response contracts, **performance (k6)** |
 
 📄 **[Test strategy](docs/TEST-STRATEGY.md)**: scope, risk-based priorities, test levels, data and CI tiers.
 
@@ -21,7 +23,8 @@ UI and API test automation framework built with **Playwright** and **TypeScript*
 - **API contract checks.** Every response is validated against a strict `zod` schema with a custom `toMatchSchema` matcher, so a missing, renamed, extra or wrongly typed field fails with the exact path. The client's TypeScript types are derived from the same schemas.
 - **Security checks on the API.** Write calls with no, empty or forged tokens must return 403, and the test re-reads the data to prove nothing changed.
 - **Accessibility.** axe-core scans key pages against WCAG 2.1 AA.
-- **Data-driven tests from CSV.** Checkout totals for product combinations and customer-form inputs live in `test-data/*.csv`; each row becomes its own test, named with its file and line. Rows are validated with `zod` when they load, so a typo in a data file fails clearly instead of as a confusing UI failure.
+- **Performance testing with k6.** A TypeScript k6 script runs the booking lifecycle (create, read, update, delete) with pass/fail thresholds on error rate, checks and p95 response time per endpoint type. It runs weekly and on demand in its own workflow, writes a results table to the job page, and keeps the load deliberately small because the API is a shared public demo.
+- **Data-driven tests from CSV. Checkout totals for product combinations and customer-form inputs live in `test-data/*.csv`; each row becomes its own test, named with its file and line. Rows are validated with `zod` when they load, so a typo in a data file fails clearly instead of as a confusing UI failure.
 - **Visual regression.** Screenshot comparison of key pages and components against Linux baselines generated in CI. A `visual_user` test proves the check catches real layout defects.
 - **Known bugs documented in code.** Defects are captured as `test.fail()` tests linked to GitHub issues.
 - **Tiered, resilient CI.** Chromium UI and API tests on every PR; Firefox and WebKit regression nightly. Browsers are cached, and each download step has its own time limit with retries, so a stalled runner download fails fast and is reported as an infrastructure problem, not a test failure.
@@ -62,6 +65,7 @@ flowchart LR
 ├── docs/TEST-STRATEGY.md
 ├── fixtures/                  # Page object + API fixtures
 ├── pages/                     # Page Object Model, one class per page
+├── perf/                      # k6 performance test (TypeScript)
 ├── test-data/                 # CSV data sets for data-driven tests
 ├── tests/
 │   ├── auth.setup.ts          # Logs in once, saves session
@@ -82,6 +86,7 @@ npx playwright test --grep @smoke          # critical path only
 npx playwright test --project=api          # API only
 npx playwright test --grep @contract       # contract-check self-tests (offline)
 npm run test:visual                        # visual regression only
+npm run test:perf                          # k6 performance test (needs k6 installed)
 npx playwright test --grep @data-driven    # CSV-driven tests only
 CROSS_BROWSER=1 npx playwright test        # + Firefox and WebKit
 npm run report                             # open the HTML report
@@ -99,6 +104,8 @@ npm run report                             # open the HTML report
 | Self-cleaning API fixture | Each test owns its data on a shared public API |
 | Visual baselines from CI, per platform | Fonts render differently on macOS and Linux; comparing against CI-made Linux baselines avoids false failures, and local baselines are git-ignored |
 | Component screenshots where possible | A product card or form fails only when *it* changes, not when something elsewhere on the page does |
+| Performance in its own workflow, weekly | Response times on a shared host vary; a slow week should show as a performance result, not a red functional nightly. PRs that touch the script only validate it, so no load is sent per pull request |
+| Small load, thresholds, cleanup | 2 virtual users with think time, abort early if writes start failing, and every created booking is deleted: a baseline that catches regressions without straining someone else's server |
 | Expected totals stored in CSV, worked out by hand | A test that recomputes the total from the page's own prices can't catch a wrong price; a fixed expected value can. Adding a scenario is one CSV line, and testers who don't write code can review or extend the data |
 | Strict response schemas | Catches contract drift that `toMatchObject` lets through (extra fields, numbers as strings); types come from the schemas, so they can't drift either |
 | Wait for page-specific elements | Sauce Demo is a SPA where the URL changes before the DOM |

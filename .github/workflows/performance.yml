@@ -1,0 +1,59 @@
+name: Performance
+
+# Kept apart from the functional CI: response times on a shared demo host vary, and a slow week should
+# show up as a performance result, not as a red functional nightly.
+on:
+  schedule:
+    # Weekly, Monday 04:30 UTC.
+    - cron: '30 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      vus:
+        description: Virtual users (1-5; the API is a shared public demo)
+        default: '2'
+      duration:
+        description: Test duration, e.g. 30s or 1m (at most 5m)
+        default: '1m'
+  pull_request:
+    # On PRs that touch the test, only check that the script is valid; no load is sent.
+    paths: ['perf/**', '.github/workflows/performance.yml']
+
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  k6:
+    name: k6 API performance
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: grafana/setup-k6-action@v1
+
+      - name: Validate script
+        run: k6 inspect perf/booking-api.k6.ts > /dev/null
+
+      - name: Run load test
+        if: github.event_name != 'pull_request'
+        env:
+          # Inputs go through env, never straight into the script, and are capped before use.
+          VUS: ${{ inputs.vus || '2' }}
+          DURATION: ${{ inputs.duration || '1m' }}
+        run: |
+          if ! [[ "$VUS" =~ ^[1-5]$ ]]; then echo "::error::vus must be 1-5 (got '$VUS')"; exit 1; fi
+          if ! [[ "$DURATION" =~ ^([1-9][0-9]?s|[1-5]m)$ ]]; then echo "::error::duration must be like 30s or 1m, at most 5m (got '$DURATION')"; exit 1; fi
+          k6 run perf/booking-api.k6.ts
+
+      - name: Job summary
+        if: ${{ !cancelled() && hashFiles('k6-summary.md') != '' }}
+        run: cat k6-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload results
+        if: ${{ !cancelled() && hashFiles('k6-summary.json') != '' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: k6-results
+          path: |
+            k6-summary.md
+            k6-summary.json
+          retention-days: 30
