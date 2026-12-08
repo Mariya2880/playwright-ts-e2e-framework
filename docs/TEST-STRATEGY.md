@@ -7,7 +7,7 @@
 | [Sauce Demo](https://www.saucedemo.com) | Web UI | E-commerce flows: login, catalogue, cart, checkout |
 | [Restful-Booker](https://restful-booker.herokuapp.com) | REST API | Booking CRUD, authentication and authorisation |
 
-**Out of scope:** load and performance testing, mobile viewports, payment providers (Sauce Demo has none), and back-end data stores (no access).
+**Out of scope:** stress and soak testing (the API is a shared public demo; a small performance baseline is in scope, see section 6), mobile viewports, payment providers (Sauce Demo has none), and back-end data stores (no access).
 
 ## 2. Risk-based priorities
 
@@ -28,6 +28,7 @@ Effort follows business risk: where a defect would cost money or trust, coverage
 
 The rule is **test at the lowest level that can catch the bug**.
 
+- **Performance tests** (`perf/`, k6): response time and error rate of the booking lifecycle under light, steady load. A baseline that flags a slow or failing endpoint, not a capacity test.
 - **Unit tests** (`tests/unit`): the test framework's own helpers and data files (CSV loader, schemas). Milliseconds, no browser, no network.
 - **API tests** (`tests/api`): business rules, authorisation and response contracts. Fast, stable, no browser.
 - **UI tests** (`tests/ui`): behaviour only a user can see: navigation, validation messages, state across pages.
@@ -57,6 +58,8 @@ The rule is **test at the lowest level that can catch the bug**.
 | --- | --- | --- |
 | Pull request / push to `main` | Lint, typecheck, unit, UI, visual and API tests | Chromium |
 | Nightly (03:00 UTC) and manual | Full UI regression | Firefox, WebKit |
+| Weekly (Monday 04:30 UTC) and manual | k6 API performance baseline: 2 virtual users for 1 minute; fails if more than 1% of requests fail, fewer than 99% of checks pass, or p95 exceeds 1.5 s for reads or 2.5 s for writes | n/a |
+| Pull request touching `perf/` | k6 script validation only (no load) | n/a |
 
 - `forbidOnly` and 2 retries in CI, 0 retries locally.
 - Infrastructure is kept separate from test results: browser downloads are cached, retried up to 3 times with a per-attempt time limit, and fail with an explicit "runner or network problem" message. A red nightly run should mean a product or test problem, not a stalled download.

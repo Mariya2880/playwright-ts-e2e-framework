@@ -17,3 +17,6 @@ tests/visual/__screenshots__/**/*-win32.png
 !.env.example
 
 .DS_Store
+
+# k6 results
+k6-summary.*
