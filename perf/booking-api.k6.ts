@@ -27,16 +27,19 @@ export const options: Options = {
     },
   },
   // Thresholds turn the run into a pass/fail check: k6 exits non-zero when one is crossed.
-  // The limits are generous because the demo runs on a shared free host; a real service would get its SLOs here.
+  // Set from a measured baseline, not guessed: the first run (9 Dec 2026, 2 VUs, 1 min, 365 requests)
+  // had p95 = 88 ms for both reads and writes, 0% failures. The limits allow about 5x that for a shared
+  // demo host (network jitter, other users' load), so normal variation passes but a real slowdown fails.
+  // A p95 near 400 ms would still pass; review the baseline if runs drift towards it.
   thresholds: {
     http_req_failed: ['rate<0.01'],
     checks: ['rate>0.99'],
-    'http_req_duration{endpoint:read}': ['p(95)<1500'],
-    'http_req_duration{endpoint:write}': ['p(95)<2500'],
+    'http_req_duration{endpoint:read}': ['p(95)<400', 'p(99)<800'],
+    'http_req_duration{endpoint:write}': ['p(95)<500', 'p(99)<1000'],
     // Abort early instead of hammering a server that is already failing.
     'http_req_failed{endpoint:write}': [{ threshold: 'rate<0.10', abortOnFail: true, delayAbortEval: '10s' }],
   },
-  summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'max'],
+  summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };
 
 interface SetupData {
@@ -128,7 +131,7 @@ export function handleSummary(data: { metrics: Record<string, Metric> }) {
   );
   const timing = (label: string, key: string) => {
     const v = data.metrics[key]?.values;
-    return `| ${label} | ${ms(v?.med)} | ${ms(v?.['p(95)'])} | ${ms(v?.max)} |`;
+    return `| ${label} | ${ms(v?.med)} | ${ms(v?.['p(95)'])} | ${ms(v?.['p(99)'])} | ${ms(v?.max)} |`;
   };
 
   const md = [
@@ -136,8 +139,8 @@ export function handleSummary(data: { metrics: Record<string, Metric> }) {
     '',
     `Requests: ${data.metrics.http_reqs?.values.count ?? 0} · failed: ${pct(data.metrics.http_req_failed?.values.rate)} · checks passed: ${pct(data.metrics.checks?.values.rate)}`,
     '',
-    '| Requests | Median | p95 | Max |',
-    '|---|---|---|---|',
+    '| Requests | Median | p95 | p99 | Max |',
+    '|---|---|---|---|---|',
     timing('Reads', 'http_req_duration{endpoint:read}'),
     timing('Writes', 'http_req_duration{endpoint:write}'),
     timing('All', 'http_req_duration'),
