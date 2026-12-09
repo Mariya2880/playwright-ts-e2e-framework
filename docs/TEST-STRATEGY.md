@@ -58,7 +58,7 @@ The rule is **test at the lowest level that can catch the bug**.
 | --- | --- | --- |
 | Pull request / push to `main` | Lint, typecheck, unit, UI, visual and API tests | Chromium |
 | Nightly (03:00 UTC) and manual | Full UI regression | Firefox, WebKit |
-| Weekly (Monday 04:30 UTC) and manual | k6 API performance baseline: 2 virtual users for 1 minute; fails if more than 1% of requests fail, fewer than 99% of checks pass, or p95 exceeds 1.5 s for reads or 2.5 s for writes | n/a |
+| Weekly (Monday 04:30 UTC) and manual | k6 API performance baseline: 2 virtual users for 1 minute; fails if more than 1% of requests fail, fewer than 99% of checks pass, or reads exceed p95 400 ms / p99 800 ms or writes exceed p95 500 ms / p99 1 s | n/a |
 | Pull request touching `perf/` | k6 script validation only (no load) | n/a |
 
 - `forbidOnly` and 2 retries in CI, 0 retries locally.
@@ -66,6 +66,16 @@ The rule is **test at the lowest level that can catch the bug**.
 - Node.js 22 (maintained LTS) in all CI jobs.
 - Traces on first retry, screenshots and video on failure, HTML report as an artifact.
 - Tags: `@smoke`, `@regression`, `@e2e`, `@security`, `@a11y`, `@known-bug`, `@contract`, `@visual`, `@data-driven`, `@unit`. Run a tier with `npx playwright test --grep @smoke`.
+
+### Performance baseline
+
+Thresholds come from measurement, not guesses. First run against the live API (9 Dec 2026, 2 virtual users, 1 minute):
+
+| Requests | Failed | Checks passed | Median | p95 | Max |
+| --- | --- | --- | --- | --- | --- |
+| 365 | 0% | 100% | 83 ms | 88 ms | 89 ms |
+
+The limits allow about 5x the measured p95 because the API is a shared demo host: normal variation passes, a real slowdown fails. p99 limits catch a slow tail that p95 hides. If weekly runs drift towards the limits, the baseline is reviewed rather than the limits quietly raised.
 
 ## 7. Flakiness policy
 
