@@ -1,0 +1,29 @@
+# Weekly dependency update PRs. Each one runs the full CI before it can be merged.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # Its own PR: a new Playwright version ships new browser builds, which can change rendering.
+      # Review visual-test results before merging; if screenshots changed on purpose, regenerate baselines.
+      playwright:
+        patterns: ['playwright', '@playwright/*']
+      # Linting, types and other tooling move together: one PR instead of several.
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+        exclude-patterns: ['playwright', '@playwright/*']
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci

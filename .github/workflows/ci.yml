@@ -36,7 +36,7 @@ jobs:
     name: E2E tests
     needs: static-checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -52,22 +52,16 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
-      # System packages and browser downloads are separate steps with their own time limits, so a stalled
-      # download fails fast with a clear message instead of using up the whole job's time.
+      # System packages and browser downloads: time limit per attempt and up to 3 attempts each
+      # (.github/scripts/install-playwright.sh), so a stalled apt mirror or download fails within minutes
+      # with a clear "infrastructure" message instead of using up the whole job's time.
       - name: Install system dependencies
-        timeout-minutes: 8
-        run: npx playwright install-deps chromium
+        timeout-minutes: 15
+        run: bash .github/scripts/install-playwright.sh deps chromium
       - name: Download browsers
         if: steps.pw-cache.outputs.cache-hit != 'true'
-        timeout-minutes: 12
-        run: |
-          for attempt in 1 2 3; do
-            timeout 3m npx playwright install chromium && exit 0
-            echo "::warning title=Browser download::Attempt $attempt failed or stalled after 3 minutes, retrying"
-            sleep 10
-          done
-          echo "::error title=Browser download::Failed 3 times; this is a runner or network problem, not a test failure"
-          exit 1
+        timeout-minutes: 15
+        run: bash .github/scripts/install-playwright.sh browsers chromium
 
       # Unit, Chromium UI, visual and API tests on every PR and push: fast feedback.
       - run: npm test
@@ -106,7 +100,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     needs: static-checks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       CROSS_BROWSER: '1'
     steps:
@@ -127,19 +121,12 @@ jobs:
           key: playwright-all-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install system dependencies
-        timeout-minutes: 10
-        run: npx playwright install-deps chromium firefox webkit
+        timeout-minutes: 15
+        run: bash .github/scripts/install-playwright.sh deps chromium firefox webkit
       - name: Download browsers
         if: steps.pw-cache.outputs.cache-hit != 'true'
         timeout-minutes: 15
-        run: |
-          for attempt in 1 2 3; do
-            timeout 4m npx playwright install chromium firefox webkit && exit 0
-            echo "::warning title=Browser download::Attempt $attempt failed or stalled after 4 minutes, retrying"
-            sleep 10
-          done
-          echo "::error title=Browser download::Failed 3 times; this is a runner or network problem, not a test failure"
-          exit 1
+        run: bash .github/scripts/install-playwright.sh browsers chromium firefox webkit
 
       - run: npx playwright test --project=firefox --project=webkit
       - name: Upload HTML report
