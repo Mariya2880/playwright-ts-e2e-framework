@@ -20,3 +20,6 @@ tests/visual/__screenshots__/**/*-win32.png
 
 # k6 results
 k6-summary.*
+
+# CI reports (JSON results, HTML summary)
+reports/

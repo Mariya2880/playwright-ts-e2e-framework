@@ -28,8 +28,10 @@ export default defineConfig({
   // A screenshot with no baseline yet is saved instead of failing. CI flags new baselines and uploads them
   // as an artifact to review and commit; an existing baseline is always compared.
   updateSnapshots: 'missing',
+  // In CI, the JSON report feeds mcp-qa-assistant, which turns it into a one-page HTML summary
+  // with a release verdict (see the "Test-run summary" step in ci.yml).
   reporter: isCI
-    ? [['github'], ['html', { open: 'never' }], ['list']]
+    ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'reports/results.json' }], ['list']]
     : [['html', { open: 'never' }], ['list']],
 
   use: {
