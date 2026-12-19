@@ -19,7 +19,7 @@ env:
   # mcp-qa-assistant (github.com/Mariya2880/mcp-qa-assistant) builds the HTML run summary. Pinned to a
   # commit so a change there can never alter this pipeline unnoticed; update deliberately.
   QA_ASSISTANT_REPO: https://github.com/Mariya2880/mcp-qa-assistant
-  QA_ASSISTANT_REF: dd4ae6db0990bfcc43b12d60b9bba8bca00f5d37
+  QA_ASSISTANT_REF: dd4fe51fde79f2f78a7ed2bc9b2a435f539eac02 # v1.0.0
 
 jobs:
   static-checks:
@@ -41,6 +41,10 @@ jobs:
     needs: static-checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # Read earlier workflow runs and their artifacts, for the comparison in the run summary.
+      actions: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -71,21 +75,24 @@ jobs:
       - run: npm test
 
       # One-page summary of the run (verdict, failures by severity, flaky and skipped tests), built by our own
-      # mcp-qa-assistant from the JSON report. Reporting must never break testing, hence continue-on-error.
+      # mcp-qa-assistant from the JSON report, and compared with the last successful run on main: new failures,
+      # newly flaky and fixed tests. Reporting must never break testing, hence continue-on-error.
       - name: Test-run summary
         if: ${{ !cancelled() && hashFiles('reports/results.json') != '' }}
         continue-on-error: true
         env:
           RUN_TITLE: CI ${{ github.event_name }} · ${{ github.ref_name }}
-        run: |
-          git clone --quiet "$QA_ASSISTANT_REPO" "$RUNNER_TEMP/qa-assistant"
-          git -C "$RUNNER_TEMP/qa-assistant" checkout --quiet "$QA_ASSISTANT_REF"
-          npm ci --prefix "$RUNNER_TEMP/qa-assistant" --no-audit --no-fund --silent
-          npm run build --prefix "$RUNNER_TEMP/qa-assistant" --silent
-          node "$RUNNER_TEMP/qa-assistant/dist/index.js" summary reports/results.json \
-            --out reports/qa-summary.html --title "$RUN_TITLE" | tee reports/summary.txt
-          { echo '### Test-run summary (mcp-qa-assistant)'; echo; sed '1d; s/^/- /' reports/summary.txt
-            echo; echo 'Full page: download the `qa-summary` artifact.'; } >> "$GITHUB_STEP_SUMMARY"
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/run-summary.sh
+
+      - name: Upload test results
+        if: ${{ !cancelled() && hashFiles('reports/results.json') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          # The next run compares itself with this one.
+          name: qa-results
+          path: reports/results.json
+          retention-days: 30
       - name: Upload test-run summary
         if: ${{ !cancelled() && hashFiles('reports/qa-summary.html') != '' }}
         uses: actions/upload-artifact@v7
